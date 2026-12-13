@@ -1,0 +1,13 @@
+# Godot 4+ cache & local build outputs
+.godot/
+build/ios/*
+!build/ios/.gitkeep
+build/web/*.pck
+build/web/*.wasm
+build/web/*.js
+build/web/*.html
+build/web/*.png
+!build/web/apple-touch-icon.png
+!build/web/iphone12_wifi_baslat.bat
+*.tmp
+*.bak

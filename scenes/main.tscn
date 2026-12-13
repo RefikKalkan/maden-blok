@@ -1,0 +1,548 @@
+[gd_scene load_steps=11 format=3]
+
+[ext_resource type="Script" path="res://scripts/main.gd" id="1_main"]
+[ext_resource type="Script" path="res://scripts/mining/mine_manager.gd" id="2_mine_mgr"]
+[ext_resource type="Script" path="res://scripts/ui/mine_view.gd" id="3_mine_view"]
+[ext_resource type="Script" path="res://scripts/core/grid_board.gd" id="4_grid_board"]
+[ext_resource type="Script" path="res://scripts/core/piece_tray.gd" id="5_piece_tray"]
+[ext_resource type="Script" path="res://scripts/mining/upgrade_manager.gd" id="6_upgrade_mgr"]
+[ext_resource type="Script" path="res://scripts/core/sound_manager.gd" id="7_sound_mgr"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_shop_btn"]
+bg_color = Color(0.68, 0.14, 0.12, 0.96)
+border_width_left = 4
+border_width_top = 4
+border_width_right = 4
+border_width_bottom = 6
+border_color = Color(0.95, 0.72, 0.24, 1)
+corner_radius_top_left = 12
+corner_radius_top_right = 12
+corner_radius_bottom_right = 12
+corner_radius_bottom_left = 12
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_warm_panel"]
+bg_color = Color(0.11, 0.08, 0.06, 0.96)
+border_width_left = 4
+border_width_top = 4
+border_width_right = 4
+border_width_bottom = 6
+border_color = Color(0.45, 0.31, 0.18, 0.95)
+corner_radius_top_left = 18
+corner_radius_top_right = 18
+corner_radius_bottom_right = 18
+corner_radius_bottom_left = 18
+content_margin_left = 28.0
+content_margin_top = 24.0
+content_margin_right = 28.0
+content_margin_bottom = 24.0
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_tab_btn"]
+bg_color = Color(0.22, 0.15, 0.10, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 4
+border_color = Color(0.55, 0.38, 0.22, 1)
+corner_radius_top_left = 10
+corner_radius_top_right = 10
+corner_radius_bottom_right = 10
+corner_radius_bottom_left = 10
+
+[node name="Main" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_main")
+
+[node name="MineManager" type="Node" parent="."]
+script = ExtResource("2_mine_mgr")
+
+[node name="UpgradeManager" type="Node" parent="."]
+script = ExtResource("6_upgrade_mgr")
+
+[node name="SoundManager" type="Node" parent="."]
+script = ExtResource("7_sound_mgr")
+
+[node name="WorldBackdrop" type="TextureRect" parent="."]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+expand_mode = 1
+stretch_mode = 0
+
+[node name="MineView" type="Control" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("3_mine_view")
+
+[node name="GridBoard" type="Control" parent="."]
+layout_mode = 0
+offset_left = 150.0
+offset_top = 894.0
+offset_right = 927.0
+offset_bottom = 1671.0
+script = ExtResource("4_grid_board")
+
+[node name="PieceTray" type="Control" parent="."]
+layout_mode = 0
+offset_left = 124.0
+offset_top = 1720.0
+offset_right = 954.0
+offset_bottom = 1893.0
+script = ExtResource("5_piece_tray")
+
+[node name="OverlayHud" type="Control" parent="."]
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_bottom = 220.0
+grow_horizontal = 2
+mouse_filter = 2
+
+[node name="TopLeft" type="VBoxContainer" parent="OverlayHud"]
+layout_mode = 0
+offset_left = 32.0
+offset_top = 24.0
+offset_right = 560.0
+offset_bottom = 156.0
+mouse_filter = 2
+theme_override_constants/separation = 4
+
+[node name="DepthLabel" type="Label" parent="OverlayHud/TopLeft"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.98, 0.97, 0.94, 1)
+theme_override_colors/font_shadow_color = Color(0.05, 0.03, 0.02, 0.95)
+theme_override_constants/shadow_offset_x = 3
+theme_override_constants/shadow_offset_y = 4
+theme_override_font_sizes/font_size = 66
+text = "0m"
+
+[node name="SubStatsLabel" type="Label" parent="OverlayHud/TopLeft"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.94, 0.86, 0.64, 1)
+theme_override_colors/font_shadow_color = Color(0.05, 0.03, 0.02, 0.95)
+theme_override_constants/shadow_offset_x = 2
+theme_override_constants/shadow_offset_y = 2
+theme_override_font_sizes/font_size = 22
+text = "DELME x1  •  KOMBO x1  •  EKİP: 0"
+
+[node name="TopRight" type="VBoxContainer" parent="OverlayHud"]
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -380.0
+offset_top = 24.0
+offset_right = -28.0
+offset_bottom = 184.0
+grow_horizontal = 0
+mouse_filter = 2
+theme_override_constants/separation = 8
+alignment = 0
+
+[node name="CoinsLabel" type="Label" parent="OverlayHud/TopRight"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.84, 0.24, 1)
+theme_override_colors/font_shadow_color = Color(0.05, 0.03, 0.02, 0.95)
+theme_override_constants/shadow_offset_x = 3
+theme_override_constants/shadow_offset_y = 3
+theme_override_font_sizes/font_size = 44
+text = "0 G"
+horizontal_alignment = 2
+
+[node name="ButtonsRow" type="HBoxContainer" parent="OverlayHud/TopRight"]
+layout_mode = 2
+theme_override_constants/separation = 10
+alignment = 2
+
+[node name="SettingsButton" type="Button" parent="OverlayHud/TopRight/ButtonsRow"]
+custom_minimum_size = Vector2(140, 74)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.96, 0.90, 0.78, 1)
+theme_override_font_sizes/font_size = 24
+theme_override_styles/normal = SubResource("StyleBoxFlat_tab_btn")
+theme_override_styles/hover = SubResource("StyleBoxFlat_tab_btn")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_tab_btn")
+text = "AYARLAR"
+
+[node name="ShopButton" type="Button" parent="OverlayHud/TopRight/ButtonsRow"]
+custom_minimum_size = Vector2(190, 74)
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.92, 0.65, 1)
+theme_override_font_sizes/font_size = 28
+theme_override_styles/normal = SubResource("StyleBoxFlat_shop_btn")
+theme_override_styles/hover = SubResource("StyleBoxFlat_shop_btn")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_shop_btn")
+text = "MAĞAZA!"
+
+[node name="StartMenuOverlay" type="Control" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="MenuBg" type="TextureRect" parent="StartMenuOverlay"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+expand_mode = 1
+stretch_mode = 6
+
+[node name="MenuCard" type="Control" parent="StartMenuOverlay"]
+custom_minimum_size = Vector2(860, 780)
+layout_mode = 1
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -430.0
+offset_top = -900.0
+offset_right = 430.0
+offset_bottom = -120.0
+grow_horizontal = 2
+grow_vertical = 0
+
+[node name="CardBg" type="TextureRect" parent="StartMenuOverlay/MenuCard"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+expand_mode = 1
+stretch_mode = 0
+
+[node name="Margin" type="MarginContainer" parent="StartMenuOverlay/MenuCard"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/margin_left = 78
+theme_override_constants/margin_top = 74
+theme_override_constants/margin_right = 78
+theme_override_constants/margin_bottom = 72
+
+[node name="VBox" type="VBoxContainer" parent="StartMenuOverlay/MenuCard/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 26
+alignment = 1
+
+[node name="TitleLabel" type="Label" parent="StartMenuOverlay/MenuCard/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.86, 0.36, 1)
+theme_override_colors/font_shadow_color = Color(0.05, 0.02, 0.01, 0.98)
+theme_override_constants/shadow_offset_x = 4
+theme_override_constants/shadow_offset_y = 5
+theme_override_font_sizes/font_size = 64
+text = "MADEN BLOK"
+horizontal_alignment = 1
+
+[node name="SubtitleLabel" type="Label" parent="StartMenuOverlay/MenuCard/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.92, 0.85, 0.72, 1)
+theme_override_colors/font_shadow_color = Color(0.05, 0.02, 0.01, 0.9)
+theme_override_constants/shadow_offset_x = 2
+theme_override_constants/shadow_offset_y = 2
+theme_override_font_sizes/font_size = 25
+text = "Blokları Yerleştir  •  Derinlere Kaz"
+horizontal_alignment = 1
+
+[node name="BestDepthLabel" type="Label" parent="StartMenuOverlay/MenuCard/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.52, 0.96, 0.66, 1)
+theme_override_colors/font_shadow_color = Color(0.05, 0.02, 0.01, 0.95)
+theme_override_constants/shadow_offset_x = 2
+theme_override_constants/shadow_offset_y = 3
+theme_override_font_sizes/font_size = 32
+text = "EN DERİN REKOR: 0m"
+horizontal_alignment = 1
+
+[node name="StartPlayButton" type="Button" parent="StartMenuOverlay/MenuCard/Margin/VBox"]
+custom_minimum_size = Vector2(520, 108)
+layout_mode = 2
+size_flags_horizontal = 4
+theme_override_colors/font_color = Color(1, 0.95, 0.78, 1)
+theme_override_font_sizes/font_size = 40
+theme_override_styles/normal = SubResource("StyleBoxFlat_shop_btn")
+theme_override_styles/hover = SubResource("StyleBoxFlat_shop_btn")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_shop_btn")
+text = "OYUNA BAŞLA"
+
+[node name="StartSettingsButton" type="Button" parent="StartMenuOverlay/MenuCard/Margin/VBox"]
+custom_minimum_size = Vector2(520, 88)
+layout_mode = 2
+size_flags_horizontal = 4
+theme_override_colors/font_color = Color(0.95, 0.89, 0.78, 1)
+theme_override_font_sizes/font_size = 32
+theme_override_styles/normal = SubResource("StyleBoxFlat_tab_btn")
+theme_override_styles/hover = SubResource("StyleBoxFlat_tab_btn")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_tab_btn")
+text = "AYARLAR"
+
+[node name="ShopOverlay" type="ColorRect" parent="."]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.03, 0.02, 0.02, 0.84)
+
+[node name="Panel" type="Control" parent="ShopOverlay"]
+custom_minimum_size = Vector2(960, 1280)
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -480.0
+offset_top = -640.0
+offset_right = 480.0
+offset_bottom = 640.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="ShopBg" type="TextureRect" parent="ShopOverlay/Panel"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+expand_mode = 1
+stretch_mode = 0
+
+[node name="Margin" type="MarginContainer" parent="ShopOverlay/Panel"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/margin_left = 82
+theme_override_constants/margin_top = 72
+theme_override_constants/margin_right = 82
+theme_override_constants/margin_bottom = 68
+
+[node name="VBox" type="VBoxContainer" parent="ShopOverlay/Panel/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 22
+
+[node name="Title" type="Label" parent="ShopOverlay/Panel/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.86, 0.38, 1)
+theme_override_colors/font_shadow_color = Color(0.06, 0.03, 0.02, 0.95)
+theme_override_constants/shadow_offset_x = 3
+theme_override_constants/shadow_offset_y = 3
+theme_override_font_sizes/font_size = 46
+text = "MADENCİ MAĞAZASI"
+horizontal_alignment = 1
+
+[node name="TabsRow" type="HBoxContainer" parent="ShopOverlay/Panel/Margin/VBox"]
+custom_minimum_size = Vector2(0, 78)
+layout_mode = 2
+theme_override_constants/separation = 18
+
+[node name="ToolsTabButton" type="Button" parent="ShopOverlay/Panel/Margin/VBox/TabsRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 30
+theme_override_styles/normal = SubResource("StyleBoxFlat_tab_btn")
+theme_override_styles/hover = SubResource("StyleBoxFlat_tab_btn")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_tab_btn")
+text = "EŞYALAR (20)"
+
+[node name="PowerTabButton" type="Button" parent="ShopOverlay/Panel/Margin/VBox/TabsRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 30
+theme_override_styles/normal = SubResource("StyleBoxFlat_tab_btn")
+theme_override_styles/hover = SubResource("StyleBoxFlat_tab_btn")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_tab_btn")
+text = "GÜÇ & EKİP"
+
+[node name="Scroll" type="ScrollContainer" parent="ShopOverlay/Panel/Margin/VBox"]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="ItemsBox" type="VBoxContainer" parent="ShopOverlay/Panel/Margin/VBox/Scroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 22
+
+[node name="CloseButton" type="Button" parent="ShopOverlay/Panel/Margin/VBox"]
+custom_minimum_size = Vector2(340, 82)
+layout_mode = 2
+size_flags_horizontal = 4
+theme_override_font_sizes/font_size = 34
+theme_override_styles/normal = SubResource("StyleBoxFlat_shop_btn")
+theme_override_styles/hover = SubResource("StyleBoxFlat_shop_btn")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_shop_btn")
+text = "KAPAT"
+
+[node name="SettingsOverlay" type="ColorRect" parent="."]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.03, 0.02, 0.02, 0.84)
+
+[node name="Panel" type="PanelContainer" parent="SettingsOverlay"]
+custom_minimum_size = Vector2(680, 580)
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -340.0
+offset_top = -290.0
+offset_right = 340.0
+offset_bottom = 290.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_warm_panel")
+
+[node name="VBox" type="VBoxContainer" parent="SettingsOverlay/Panel"]
+layout_mode = 2
+theme_override_constants/separation = 24
+alignment = 1
+
+[node name="Title" type="Label" parent="SettingsOverlay/Panel/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.86, 0.38, 1)
+theme_override_font_sizes/font_size = 44
+text = "AYARLAR"
+horizontal_alignment = 1
+
+[node name="MusicToggleButton" type="Button" parent="SettingsOverlay/Panel/VBox"]
+custom_minimum_size = Vector2(460, 80)
+layout_mode = 2
+size_flags_horizontal = 4
+theme_override_font_sizes/font_size = 30
+theme_override_styles/normal = SubResource("StyleBoxFlat_tab_btn")
+theme_override_styles/hover = SubResource("StyleBoxFlat_tab_btn")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_tab_btn")
+text = "MÜZİK: AÇIK"
+
+[node name="SfxToggleButton" type="Button" parent="SettingsOverlay/Panel/VBox"]
+custom_minimum_size = Vector2(460, 80)
+layout_mode = 2
+size_flags_horizontal = 4
+theme_override_font_sizes/font_size = 30
+theme_override_styles/normal = SubResource("StyleBoxFlat_tab_btn")
+theme_override_styles/hover = SubResource("StyleBoxFlat_tab_btn")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_tab_btn")
+text = "EFEKT SESLERİ: AÇIK"
+
+[node name="MainMenuButton" type="Button" parent="SettingsOverlay/Panel/VBox"]
+custom_minimum_size = Vector2(460, 80)
+layout_mode = 2
+size_flags_horizontal = 4
+theme_override_font_sizes/font_size = 30
+theme_override_styles/normal = SubResource("StyleBoxFlat_tab_btn")
+theme_override_styles/hover = SubResource("StyleBoxFlat_tab_btn")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_tab_btn")
+text = "ANA MENÜYE DÖN"
+
+[node name="CloseButton" type="Button" parent="SettingsOverlay/Panel/VBox"]
+custom_minimum_size = Vector2(300, 78)
+layout_mode = 2
+size_flags_horizontal = 4
+theme_override_font_sizes/font_size = 32
+theme_override_styles/normal = SubResource("StyleBoxFlat_shop_btn")
+theme_override_styles/hover = SubResource("StyleBoxFlat_shop_btn")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_shop_btn")
+text = "KAPAT"
+
+[node name="GameOverOverlay" type="ColorRect" parent="."]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.03, 0.02, 0.02, 0.86)
+
+[node name="Panel" type="PanelContainer" parent="GameOverOverlay"]
+custom_minimum_size = Vector2(780, 680)
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -390.0
+offset_top = -340.0
+offset_right = 390.0
+offset_bottom = 340.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_warm_panel")
+
+[node name="VBox" type="VBoxContainer" parent="GameOverOverlay/Panel"]
+layout_mode = 2
+theme_override_constants/separation = 28
+alignment = 1
+
+[node name="TitleLabel" type="Label" parent="GameOverOverlay/Panel/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.98, 0.42, 0.34, 1)
+theme_override_font_sizes/font_size = 56
+text = "GÖÇÜK OLDU!"
+horizontal_alignment = 1
+
+[node name="SummaryLabel" type="Label" parent="GameOverOverlay/Panel/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 34
+text = "-9m Geri Çekildin"
+horizontal_alignment = 1
+
+[node name="ReviveUseButton" type="Button" parent="GameOverOverlay/Panel/VBox"]
+custom_minimum_size = Vector2(480, 82)
+layout_mode = 2
+size_flags_horizontal = 4
+theme_override_font_sizes/font_size = 28
+text = "ACİL YARDIM İLE DİRİL"
+
+[node name="ReviveAdButton" type="Button" parent="GameOverOverlay/Panel/VBox"]
+custom_minimum_size = Vector2(480, 82)
+layout_mode = 2
+size_flags_horizontal = 4
+theme_override_font_sizes/font_size = 28
+text = "REKLAM İZLE & DİRİL"
+
+[node name="RetryButton" type="Button" parent="GameOverOverlay/Panel/VBox"]
+custom_minimum_size = Vector2(360, 86)
+layout_mode = 2
+size_flags_horizontal = 4
+theme_override_font_sizes/font_size = 34
+theme_override_styles/normal = SubResource("StyleBoxFlat_shop_btn")
+theme_override_styles/hover = SubResource("StyleBoxFlat_shop_btn")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_shop_btn")
+text = "TEKRAR KAZ"

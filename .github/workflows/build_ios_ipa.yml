@@ -1,0 +1,90 @@
+name: iPhone 12 IPA Olustur (Sideloadly / AltStore)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+
+permissions:
+  contents: write
+
+jobs:
+  build-ios-ipa:
+    runs-on: macos-latest
+    env:
+      GODOT_VERSION: "4.7.2-stable"
+      TEMPLATE_FOLDER: "4.7.2.stable"
+    steps:
+      - name: Projeyi Indir (Checkout)
+        uses: actions/checkout@v4
+
+      - name: Godot 4.7.2 ve iOS Sablonlarini Kur
+        run: |
+          set -e
+          curl -fL --retry 3 -o godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_macos.universal.zip"
+          unzip -q godot.zip
+          chmod +x Godot.app/Contents/MacOS/Godot
+
+          curl -fL --retry 3 -o templates.tpz "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_export_templates.tpz"
+          TEMPLATE_DIR="$HOME/Library/Application Support/Godot/export_templates/${TEMPLATE_FOLDER}"
+          mkdir -p "$TEMPLATE_DIR"
+          unzip -q templates.tpz
+          mv templates/* "$TEMPLATE_DIR/"
+
+      - name: Godot Varliklarini Ice Aktar ve Xcode Projesi Uret
+        run: |
+          set -e
+          mkdir -p build/ios
+          ./Godot.app/Contents/MacOS/Godot --headless --import
+          ./Godot.app/Contents/MacOS/Godot --headless --export-release "iOS (iPhone 11 - 12 Xcode / IPA)" build/ios/MadenBlok.ipa
+
+      - name: Xcode ile Imzasiz iPhone 12 (.ipa) Derle
+        run: |
+          set -e
+          cd build/ios
+          XCODEPROJ=$(ls -d *.xcodeproj | head -n 1)
+          echo "Bulunan Xcode projesi: $XCODEPROJ"
+
+          SCHEME_NAME=$(xcodebuild -list -project "$XCODEPROJ" | awk '/Schemes:/{flag=1; next} flag && NF {gsub(/^[ \t]+|[ \t]+$/, ""); print; exit}')
+          echo "Bulunan Scheme: $SCHEME_NAME"
+
+          xcodebuild -project "$XCODEPROJ" \
+            -scheme "$SCHEME_NAME" \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath derived \
+            DEVELOPMENT_TEAM="" \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            AD_HOC_CODE_SIGNING_ALLOWED=YES \
+            build
+
+          APP_PATH=$(find derived -name "*.app" -type d | head -n 1)
+          echo "Derlenen .app paketi: $APP_PATH"
+          if [ -z "$APP_PATH" ]; then
+            echo "HATA: .app paketi bulunamadi!"
+            exit 1
+          fi
+
+          rm -rf Payload
+          mkdir -p Payload
+          cp -R "$APP_PATH" Payload/
+          zip -qry ../../MadenBlok-iPhone12.ipa Payload
+          cd ../..
+          ls -lh MadenBlok-iPhone12.ipa
+
+      - name: IPA Dosyasini Indirilebilir Artifact Olarak Yukle
+        uses: actions/upload-artifact@v4
+        with:
+          name: MadenBlok-iPhone12-IPA
+          path: MadenBlok-iPhone12.ipa
+
+      - name: GitHub Releases Sayfasina Otomatik IPA Ekle
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0-iphone12
+          name: "Maden Blok - iPhone 11 / 12 Hazir IPA"
+          body: "Sideloadly veya AltStore ile Windows uzerinden dogrudan iPhone 11 / 12'ye yuklenebilir hazir .ipa dosyasi."
+          files: MadenBlok-iPhone12.ipa
+          make_latest: true
