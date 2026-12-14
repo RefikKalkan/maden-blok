@@ -3,11 +3,13 @@ extends Control
 
 const UpgradeMgrScript := preload("res://scripts/mining/upgrade_manager.gd")
 const SoundMgrScript := preload("res://scripts/core/sound_manager.gd")
+const SaveMgrScript := preload("res://scripts/core/save_manager.gd")
 const SAVE_PATH := "user://mineblast_save.cfg"
 
 @onready var mine_manager: MineManager = $MineManager
 @onready var upgrade_manager: UpgradeMgrScript = $UpgradeManager
 @onready var sound_manager: SoundMgrScript = $SoundManager
+@onready var save_manager: SaveMgrScript = $SaveManager
 @onready var world_backdrop: TextureRect = $WorldBackdrop
 
 @onready var mine_view: MineView = $MineView
@@ -21,12 +23,15 @@ const SAVE_PATH := "user://mineblast_save.cfg"
 @onready var coins_label: Label = $OverlayHud/TopRight/CoinsLabel
 @onready var settings_button: Button = $OverlayHud/TopRight/ButtonsRow/SettingsButton
 @onready var shop_button: Button = $OverlayHud/TopRight/ButtonsRow/ShopButton
+@onready var shop_alert_dot: Panel = $OverlayHud/TopRight/ButtonsRow/ShopButton/ShopAlertDot
 
 @onready var start_menu_overlay: Control = $StartMenuOverlay
 @onready var start_menu_bg: TextureRect = $StartMenuOverlay/MenuBg
 @onready var start_menu_card_bg: TextureRect = $StartMenuOverlay/MenuCard/CardBg
 @onready var best_depth_label: Label = $StartMenuOverlay/MenuCard/Margin/VBox/BestDepthLabel
-@onready var start_play_btn: Button = $StartMenuOverlay/MenuCard/Margin/VBox/StartPlayButton
+@onready var continue_btn: Button = $StartMenuOverlay/MenuCard/Margin/VBox/ContinueButton
+@onready var new_game_btn: Button = $StartMenuOverlay/MenuCard/Margin/VBox/NewGameButton
+@onready var load_game_btn: Button = $StartMenuOverlay/MenuCard/Margin/VBox/LoadGameButton
 @onready var start_settings_btn: Button = $StartMenuOverlay/MenuCard/Margin/VBox/StartSettingsButton
 
 @onready var shop_overlay: ColorRect = $ShopOverlay
@@ -37,9 +42,14 @@ const SAVE_PATH := "user://mineblast_save.cfg"
 @onready var shop_close_button: Button = $ShopOverlay/Panel/Margin/VBox/CloseButton
 
 @onready var settings_overlay: ColorRect = $SettingsOverlay
-@onready var music_toggle_btn: Button = $SettingsOverlay/Panel/VBox/MusicToggleButton
-@onready var sfx_toggle_btn: Button = $SettingsOverlay/Panel/VBox/SfxToggleButton
+@onready var music_toggle_btn: Button = $SettingsOverlay/Panel/VBox/AudioRow/MusicToggleButton
+@onready var sfx_toggle_btn: Button = $SettingsOverlay/Panel/VBox/AudioRow/SfxToggleButton
 @onready var main_menu_btn: Button = $SettingsOverlay/Panel/VBox/MainMenuButton
+@onready var single_save_btn: Button = $SettingsOverlay/Panel/VBox/SingleSaveButton
+@onready var save_status_label: Label = $SettingsOverlay/Panel/VBox/SaveStatusLabel
+@onready var manual_tab_btn: Button = $SettingsOverlay/Panel/VBox/SaveTabsRow/ManualTabButton
+@onready var auto_tab_btn: Button = $SettingsOverlay/Panel/VBox/SaveTabsRow/AutoTabButton
+@onready var saves_box: VBoxContainer = $SettingsOverlay/Panel/VBox/SavesScroll/SavesBox
 @onready var settings_close_btn: Button = $SettingsOverlay/Panel/VBox/CloseButton
 
 @onready var game_over_overlay: ColorRect = $GameOverOverlay
@@ -48,11 +58,20 @@ const SAVE_PATH := "user://mineblast_save.cfg"
 @onready var revive_ad_button: Button = $GameOverOverlay/Panel/VBox/ReviveAdButton
 @onready var retry_button: Button = $GameOverOverlay/Panel/VBox/RetryButton
 
+@onready var new_game_confirm_overlay: ColorRect = $NewGameConfirmOverlay
+@onready var cancel_new_game_btn: Button = $NewGameConfirmOverlay/Panel/VBox/ButtonsRow/CancelNewGameButton
+@onready var confirm_new_game_btn: Button = $NewGameConfirmOverlay/Panel/VBox/ButtonsRow/ConfirmNewGameButton
+
 var _active_shop_tab: int = 0
+var _active_save_tab: int = 0
 var _backdrop_textures: Array[Texture2D] = []
 var _current_backdrop_idx: int = -1
 var _best_depth: int = 0
 var _has_started_run: bool = false
+var _auto_save_elapsed: float = 0.0
+var _status_flash_timer: float = 0.0
+var _status_flash_msg: String = ""
+var _ui_sec_accum: float = 0.0
 
 
 func _ready() -> void:
@@ -74,6 +93,7 @@ func _ready() -> void:
 	start_menu_bg.texture = _load_backdrop("res://assets/art/start_menu_bg.jpg")
 
 	_load_save_data()
+	save_manager.load_slots_from_disk()
 	_update_backdrop_for_layer(0)
 
 	get_viewport().size_changed.connect(_apply_responsive_layout)
@@ -87,19 +107,29 @@ func _ready() -> void:
 	piece_tray.no_moves_left.connect(_on_no_moves_left)
 	mine_manager.stats_updated.connect(_refresh_hud)
 	mine_manager.dig_executed.connect(_on_dig_executed)
-	upgrade_manager.upgrades_changed.connect(func(): _refresh_shop_ui.call_deferred())
+	upgrade_manager.upgrades_changed.connect(func():
+		_refresh_shop_ui.call_deferred()
+		_refresh_shop_alert_dot()
+		if _has_started_run:
+			_persist_active_session()
+	)
 
-	start_play_btn.pressed.connect(_on_start_play_pressed)
-	start_settings_btn.pressed.connect(_open_settings)
+	continue_btn.pressed.connect(_on_continue_pressed)
+	new_game_btn.pressed.connect(_on_new_game_pressed)
+	load_game_btn.pressed.connect(_on_load_game_pressed)
+	start_settings_btn.pressed.connect(func(): _open_settings(true))
 
 	mine_view.cabin_clicked.connect(_open_shop)
 	shop_button.pressed.connect(_open_shop)
 	shop_close_button.pressed.connect(_close_shop)
-	settings_button.pressed.connect(_open_settings)
+	settings_button.pressed.connect(func(): _open_settings(true))
 	settings_close_btn.pressed.connect(_close_settings)
 	music_toggle_btn.pressed.connect(_on_toggle_music)
 	sfx_toggle_btn.pressed.connect(_on_toggle_sfx)
 	main_menu_btn.pressed.connect(_return_to_start_menu)
+	single_save_btn.pressed.connect(_on_single_save_pressed)
+	manual_tab_btn.pressed.connect(func(): _switch_save_tab(0))
+	auto_tab_btn.pressed.connect(func(): _switch_save_tab(1))
 	tab_tools_btn.pressed.connect(func(): _switch_shop_tab(0))
 	tab_power_btn.pressed.connect(func(): _switch_shop_tab(1))
 
@@ -107,10 +137,14 @@ func _ready() -> void:
 	revive_ad_button.pressed.connect(_on_ad_revive_pressed)
 	retry_button.pressed.connect(_on_retry_pressed)
 
+	cancel_new_game_btn.pressed.connect(_on_cancel_new_game_pressed)
+	confirm_new_game_btn.pressed.connect(_on_confirm_new_game_pressed)
+
 	start_menu_overlay.visible = true
 	shop_overlay.visible = false
 	settings_overlay.visible = false
 	game_over_overlay.visible = false
+	new_game_confirm_overlay.visible = false
 	_sync_tray_gem_style()
 	_refresh_start_menu_ui()
 	_refresh_hud()
@@ -135,14 +169,15 @@ func _apply_responsive_layout() -> void:
 			var raw_bot: int = win_sz.y - (safe_rect.position.y + safe_rect.size.y)
 			safe_bot_px = maxf(0.0, float(raw_bot) * scale_y)
 
-	# Keep HUD cleanly below iPhone 11 / iPhone 12 Notch
-	var hud_top: float = maxf(24.0, safe_top_px + 12.0)
+	# Keep HUD cleanly below iPhone 11 / iPhone 12 Notch and shifted high for maximum playroom
+	var hud_top: float = maxf(8.0, safe_top_px + 4.0)
 	top_left_hud.offset_top = hud_top
-	top_left_hud.offset_bottom = hud_top + 132.0
+	top_left_hud.offset_bottom = hud_top + 116.0
 	top_right_hud.offset_top = hud_top
-	top_right_hud.offset_bottom = hud_top + 160.0
+	top_right_hud.offset_bottom = hud_top + 138.0
 
-	# Keep bottom tray above iPhone 11 / iPhone 12 Home Indicator and preserve 1:1 square board cells!
+	# Shift board + tray upward while preserving 1:1 square board cells and safe-area insets
+	mine_view.top_safe_inset = safe_top_px
 	mine_view.bottom_safe_inset = safe_bot_px
 	var b_rect: Rect2 = mine_view.get_board_rect()
 	grid_board.position = b_rect.position
@@ -157,27 +192,88 @@ func _apply_responsive_layout() -> void:
 	piece_tray.queue_redraw()
 
 
+func _notification(what: int) -> void:
+	if (
+		what == NOTIFICATION_WM_CLOSE_REQUEST
+		or what == NOTIFICATION_APPLICATION_PAUSED
+		or what == NOTIFICATION_APPLICATION_FOCUS_OUT
+		or what == NOTIFICATION_WM_GO_BACK_REQUEST
+	):
+		_perform_exit_auto_save()
+
+
 func _update_overlay_pause() -> void:
 	mine_view.paused_by_overlay = (
 		start_menu_overlay.visible
 		or shop_overlay.visible
 		or settings_overlay.visible
 		or game_over_overlay.visible
+		or new_game_confirm_overlay.visible
 	)
 	if not mine_view.paused_by_overlay:
 		mine_view.queue_redraw()
 
 
-func _on_start_play_pressed() -> void:
+func _on_continue_pressed() -> void:
 	sound_manager.ensure_music_playing()
 	sound_manager.play_buy()
-	_has_started_run = true
-	start_menu_overlay.visible = false
-	_apply_responsive_layout()
+	if _has_started_run:
+		start_menu_overlay.visible = false
+		_apply_responsive_layout()
+		_update_overlay_pause()
+		return
+	var cont_snap = save_manager.get_continue_snapshot()
+	if cont_snap is Dictionary:
+		_apply_loaded_snapshot(cont_snap)
+
+
+func _on_new_game_pressed() -> void:
+	sound_manager.play_buy()
+	new_game_confirm_overlay.visible = true
 	_update_overlay_pause()
 
 
+func _on_cancel_new_game_pressed() -> void:
+	new_game_confirm_overlay.visible = false
+	_update_overlay_pause()
+
+
+func _on_confirm_new_game_pressed() -> void:
+	save_manager.clear_all_saves()
+	_best_depth = 0
+	_save_data()
+
+	mine_manager.reset_run()
+	upgrade_manager.reset_upgrades()
+	upgrade_manager.apply_all(mine_manager, piece_tray)
+	grid_board.reset_board()
+	_sync_tray_gem_style()
+	piece_tray.reset_tray()
+	mine_view.snap_to_depth(0)
+
+	_has_started_run = true
+	_auto_save_elapsed = 0.0
+	new_game_confirm_overlay.visible = false
+	start_menu_overlay.visible = false
+	settings_overlay.visible = false
+	shop_overlay.visible = false
+	game_over_overlay.visible = false
+
+	_persist_active_session()
+	_refresh_hud()
+	_apply_responsive_layout()
+	_update_overlay_pause()
+	sound_manager.ensure_music_playing()
+	sound_manager.play_buy()
+
+
+func _on_load_game_pressed() -> void:
+	sound_manager.play_buy()
+	_open_settings(true)
+
+
 func _return_to_start_menu() -> void:
+	_perform_exit_auto_save()
 	settings_overlay.visible = false
 	shop_overlay.visible = false
 	_refresh_start_menu_ui()
@@ -187,7 +283,9 @@ func _return_to_start_menu() -> void:
 
 func _refresh_start_menu_ui() -> void:
 	best_depth_label.text = "EN DERİN REKOR: %dm" % _best_depth
-	start_play_btn.text = "DEVAM ET" if (_has_started_run and mine_manager.depth_meters > 0) else "OYUNA BAŞLA"
+	var can_continue: bool = _has_started_run or (save_manager.get_continue_snapshot() != null)
+	continue_btn.disabled = not can_continue
+	continue_btn.modulate = Color.WHITE if can_continue else Color(0.62, 0.60, 0.56, 0.72)
 
 
 func _load_save_data() -> void:
@@ -221,6 +319,8 @@ func _on_piece_placed(result: Dictionary) -> void:
 		_best_depth = mine_manager.depth_meters
 		_save_data()
 	_sync_tray_gem_style()
+	if _has_started_run:
+		_persist_active_session()
 
 
 func _sync_tray_gem_style() -> void:
@@ -247,9 +347,37 @@ func _close_shop() -> void:
 	_update_overlay_pause()
 
 
-func _open_settings() -> void:
+func _process(delta: float) -> void:
+	if _status_flash_timer > 0.0:
+		_status_flash_timer = maxf(0.0, _status_flash_timer - delta)
+		if _status_flash_timer <= 0.0:
+			_status_flash_msg = ""
+			if settings_overlay.visible:
+				_update_save_status_label()
+
+	if _has_started_run and not start_menu_overlay.visible and not game_over_overlay.visible:
+		_auto_save_elapsed += delta
+		if _auto_save_elapsed >= SaveMgrScript.AUTO_SAVE_INTERVAL_SEC:
+			_auto_save_elapsed = 0.0
+			_trigger_auto_save()
+
+	if shop_alert_dot.visible:
+		shop_alert_dot.modulate.a = 0.78 + 0.22 * (0.5 + 0.5 * sin(float(Time.get_ticks_msec()) * 0.006))
+
+	if settings_overlay.visible:
+		_ui_sec_accum += delta
+		if _ui_sec_accum >= 1.0:
+			_ui_sec_accum = 0.0
+			_update_save_status_label()
+
+
+func _open_settings(reset_to_manual: bool = true) -> void:
+	if reset_to_manual:
+		_active_save_tab = 0
 	_refresh_settings_ui()
+	_refresh_saves_ui()
 	main_menu_btn.visible = not start_menu_overlay.visible
+	single_save_btn.disabled = not _has_started_run
 	settings_overlay.visible = true
 	_update_overlay_pause()
 
@@ -274,8 +402,165 @@ func _on_toggle_sfx() -> void:
 func _refresh_settings_ui() -> void:
 	music_toggle_btn.text = "MÜZİK: AÇIK" if sound_manager.music_enabled else "MÜZİK: KAPALI"
 	music_toggle_btn.modulate = Color(0.48, 0.95, 0.62) if sound_manager.music_enabled else Color(0.95, 0.48, 0.44)
-	sfx_toggle_btn.text = "EFEKT SESLERİ: AÇIK" if sound_manager.sfx_enabled else "EFEKT SESLERİ: KAPALI"
+	sfx_toggle_btn.text = "EFEKT: AÇIK" if sound_manager.sfx_enabled else "EFEKT: KAPALI"
 	sfx_toggle_btn.modulate = Color(0.48, 0.95, 0.62) if sound_manager.sfx_enabled else Color(0.95, 0.48, 0.44)
+	_update_save_status_label()
+
+
+func _update_save_status_label() -> void:
+	if _status_flash_timer > 0.0 and not _status_flash_msg.is_empty():
+		save_status_label.text = _status_flash_msg
+		save_status_label.modulate = Color(0.52, 0.98, 0.66)
+		return
+	var rem := maxi(0, int(ceil(SaveMgrScript.AUTO_SAVE_INTERVAL_SEC - _auto_save_elapsed)))
+	var mins := rem / 60
+	var secs := rem % 60
+	save_status_label.text = "Otomatik kayıt: Her 10 dk  •  Sonraki: %02d:%02d" % [mins, secs]
+	save_status_label.modulate = Color(0.96, 0.86, 0.56)
+
+
+func _switch_save_tab(tab_idx: int) -> void:
+	_active_save_tab = tab_idx
+	_refresh_saves_ui()
+
+
+func _refresh_saves_ui() -> void:
+	manual_tab_btn.modulate = Color(1.0, 0.88, 0.42) if _active_save_tab == 0 else Color(0.75, 0.72, 0.68)
+	auto_tab_btn.modulate = Color(1.0, 0.88, 0.42) if _active_save_tab == 1 else Color(0.75, 0.72, 0.68)
+
+	for child in saves_box.get_children():
+		saves_box.remove_child(child)
+		child.queue_free()
+
+	var is_auto := (_active_save_tab == 1)
+	var count := SaveMgrScript.AUTO_SLOT_COUNT if is_auto else SaveMgrScript.MANUAL_SLOT_COUNT
+	for i in range(count):
+		var slot_data = save_manager.get_slot(is_auto, i)
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 12)
+
+		var vbox := VBoxContainer.new()
+		vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+
+		var title := Label.new()
+		title.add_theme_font_size_override("font_size", 28)
+		title.add_theme_color_override("font_shadow_color", Color(0.05, 0.03, 0.02, 0.9))
+		title.add_theme_constant_override("shadow_offset_x", 2)
+		title.add_theme_constant_override("shadow_offset_y", 2)
+
+		var desc := Label.new()
+		desc.add_theme_font_size_override("font_size", 20)
+
+		var prefix := "Otomatik #%d" % (i + 1) if is_auto else "Manuel #%d" % (i + 1)
+		if slot_data is Dictionary:
+			var d_m: int = int(slot_data.get("depth_meters", 0))
+			var c_g: int = int(slot_data.get("coins", 0))
+			var l_name: String = str(slot_data.get("layer_name", "Çimenlik"))
+			var d_str: String = str(slot_data.get("date_str", ""))
+			title.text = "%s  •  %dm  •  %d G" % [prefix, d_m, c_g]
+			title.modulate = Color(0.98, 0.90, 0.62)
+			desc.text = "%s  •  %s" % [l_name, d_str]
+			desc.modulate = Color(0.84, 0.80, 0.72)
+		else:
+			title.text = "%s" % prefix
+			title.modulate = Color(0.62, 0.58, 0.54)
+			desc.text = "Boş Kayıt Slotu"
+			desc.modulate = Color(0.55, 0.51, 0.47)
+
+		vbox.add_child(title)
+		vbox.add_child(desc)
+		row.add_child(vbox)
+
+		var slot_idx := i
+		var load_btn := Button.new()
+		load_btn.custom_minimum_size = Vector2(156, 66)
+		load_btn.add_theme_font_size_override("font_size", 24)
+		load_btn.text = "YÜKLE"
+		load_btn.disabled = not (slot_data is Dictionary)
+		load_btn.pressed.connect(func(): _load_from_slot(is_auto, slot_idx))
+		row.add_child(load_btn)
+
+		saves_box.add_child(row)
+		if i < count - 1:
+			saves_box.add_child(HSeparator.new())
+
+
+func _on_single_save_pressed() -> void:
+	if not _has_started_run:
+		return
+	var snap := save_manager.build_snapshot(mine_manager, upgrade_manager, grid_board, piece_tray)
+	save_manager.push_manual_save(snap)
+	_active_save_tab = 0
+	sound_manager.play_buy()
+	_status_flash_msg = "✓ Oyun kaydedildi! (Manuel #1)"
+	_status_flash_timer = 3.0
+	_update_save_status_label()
+	_refresh_saves_ui()
+
+
+func _persist_active_session() -> void:
+	var snap := save_manager.build_snapshot(mine_manager, upgrade_manager, grid_board, piece_tray)
+	save_manager.save_active_session(snap)
+
+
+func _perform_exit_auto_save() -> void:
+	if not _has_started_run:
+		return
+	var snap := save_manager.build_snapshot(mine_manager, upgrade_manager, grid_board, piece_tray)
+	save_manager.push_auto_save(snap, true)
+
+
+func _trigger_auto_save() -> void:
+	var snap := save_manager.build_snapshot(mine_manager, upgrade_manager, grid_board, piece_tray)
+	save_manager.push_auto_save(snap, false)
+	_status_flash_msg = "✓ Otomatik kayıt alındı! (Otomatik #1)"
+	_status_flash_timer = 3.5
+	if settings_overlay.visible:
+		_update_save_status_label()
+		if _active_save_tab == 1:
+			_refresh_saves_ui()
+
+
+func _load_from_slot(is_auto: bool, slot_idx: int) -> void:
+	var slot_data = save_manager.get_slot(is_auto, slot_idx)
+	if not (slot_data is Dictionary):
+		return
+	_apply_loaded_snapshot(slot_data)
+
+
+func _apply_loaded_snapshot(slot_data: Dictionary) -> void:
+	var mine_d = slot_data.get("mine", {})
+	if mine_d is Dictionary:
+		mine_manager.deserialize_state(mine_d)
+
+	var upg_d = slot_data.get("upgrades", {})
+	if upg_d is Dictionary:
+		upgrade_manager.deserialize_upgrades(upg_d, mine_manager, piece_tray)
+
+	var board_d = slot_data.get("board", [])
+	if board_d is Array:
+		grid_board.deserialize_board(board_d)
+
+	_sync_tray_gem_style()
+	var tray_d = slot_data.get("tray", [])
+	if tray_d is Array:
+		piece_tray.deserialize_tray(tray_d)
+
+	_has_started_run = true
+	_auto_save_elapsed = 0.0
+	settings_overlay.visible = false
+	start_menu_overlay.visible = false
+	shop_overlay.visible = false
+	game_over_overlay.visible = false
+	new_game_confirm_overlay.visible = false
+
+	_persist_active_session()
+	_refresh_hud()
+	mine_view.snap_to_depth(mine_manager.depth_meters)
+	_apply_responsive_layout()
+	_update_overlay_pause()
+	sound_manager.ensure_music_playing()
+	sound_manager.play_buy()
 
 
 func _switch_shop_tab(tab_idx: int) -> void:
@@ -450,6 +735,8 @@ func _execute_revive() -> void:
 	grid_board.clear_emergency_space()
 	piece_tray.refill_tray()
 	_refresh_hud()
+	if _has_started_run:
+		_persist_active_session()
 
 
 func _on_retry_pressed() -> void:
@@ -461,6 +748,12 @@ func _on_retry_pressed() -> void:
 	piece_tray.reset_tray()
 	_sync_tray_gem_style()
 	_refresh_hud()
+	if _has_started_run:
+		_persist_active_session()
+
+
+func _refresh_shop_alert_dot() -> void:
+	shop_alert_dot.visible = upgrade_manager.has_affordable_upgrade(mine_manager.coins)
 
 
 func _refresh_hud() -> void:
@@ -497,6 +790,7 @@ func _refresh_hud() -> void:
 	)
 	if shop_overlay.visible:
 		_refresh_shop_ui.call_deferred()
+	_refresh_shop_alert_dot()
 
 
 func _update_backdrop_for_layer(layer_idx: int) -> void:

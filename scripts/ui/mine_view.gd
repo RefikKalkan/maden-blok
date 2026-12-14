@@ -7,14 +7,22 @@ signal cabin_clicked
 const PIXELS_PER_METER := 5.0
 ## Source texture ratios (756x1344):
 ## y=0..600 is pure underground/surface world; y=602 is exact top pixel of the stone board frame!
+const SRC_W := 756.0
+const SRC_H := 1344.0
 const SRC_UPPER_END_RATIO := 600.0 / 1344.0
 const SRC_BOARD_TOP_RATIO := 602.0 / 1344.0
+const SRC_BOARD_OUTER_BOT_RATIO := 1193.0 / 1344.0
 ## Exact pixel-measured shaft interior between wooden posts [474..543] out of 756 (center = 508 -> 0.6720)
 const SHAFT_CENTER_X := 508.0 / 756.0
 const SHAFT_INNER_LEFT := 474.0 / 756.0
 const SHAFT_INNER_WIDTH := 69.0 / 756.0
-const BOARD_COL_LEFT := 0.110
-const BOARD_COL_RIGHT := 0.890
+const BOARD_COL_LEFT := 83.0 / 756.0
+const BOARD_COL_RIGHT := 675.0 / 756.0
+const TRAY_COL_LEFT := 84.0 / 756.0
+const TRAY_COL_RIGHT := 671.0 / 756.0
+const BOARD_SCALE := 1.11
+const TRAY_SCALE_X := 1.22
+const TARGET_BOARD_TOP_RATIO := 0.334
 
 var _layer_textures: Array[Texture2D] = []
 var current_depth: float = 0.0
@@ -23,6 +31,7 @@ var _layer_name: String = "Çimenlik"
 var _layer_index: int = 0
 var _next_layer_dist: int = 35
 var _tool_tier: int = 0
+var top_safe_inset: float = 0.0
 var bottom_safe_inset: float = 0.0
 var paused_by_overlay: bool = false
 
@@ -44,53 +53,86 @@ func set_layer_textures(textures: Array[Texture2D]) -> void:
 	queue_redraw()
 
 
-## Computes aspect-correct geometry so 8x8 board tiles stay 100% square on both 16:9 and 19.5:9 (iPhone 11/12)!
+## Computes aspect-correct geometry so 8x8 board tiles stay 100% square and trays fill flush to bottom edge!
 func get_layout_metrics() -> Dictionary:
 	var w: float = maxf(320.0, size.x)
 	var h: float = maxf(480.0, size.y)
-	var usable_h: float = maxf(400.0, h - bottom_safe_inset)
-	var ref_h: float = minf(w * (1344.0 / 756.0), usable_h)
-	var eff_w: float = ref_h * (756.0 / 1344.0)
+	var top_in: float = maxf(0.0, top_safe_inset)
+	var bot_in: float = maxf(0.0, bottom_safe_inset)
+	var avail_h: float = maxf(400.0, h - top_in)
+	var board_h_ratio: float = ((1193.0 - 602.0) / SRC_H) * BOARD_SCALE
+	var min_tray_h_ratio: float = ((1332.0 - 1193.0) / SRC_H) * TRAY_SCALE_X
+	var needed_ratio: float = TARGET_BOARD_TOP_RATIO + board_h_ratio + min_tray_h_ratio
+	var ref_h: float = minf(w * (SRC_H / SRC_W), avail_h / needed_ratio)
+	var eff_w: float = ref_h * (SRC_W / SRC_H)
 	var x_off: float = (w - eff_w) * 0.5
-	var lower_px: float = ref_h * (1.0 - SRC_BOARD_TOP_RATIO)
-	var board_top_y: float = usable_h - lower_px
+	var scale_px: float = (eff_w / SRC_W) * BOARD_SCALE
+	var col_w: float = (675.0 - 83.0) * scale_px
+	var col_x: float = x_off + (eff_w - col_w) * 0.5
+	var board_frame_h: float = (1193.0 - 602.0) * scale_px
+
+	var tray_scale_px: float = (eff_w / SRC_W) * TRAY_SCALE_X
+	var tray_col_w: float = (671.0 - 84.0) * tray_scale_px
+	var tray_col_x: float = x_off + (eff_w - tray_col_w) * 0.5
+	var tray_gap_y: float = 10.0 * scale_px
+	var min_tray_outer_h: float = (1332.0 - 1200.0) * tray_scale_px
+
+	var board_top_y: float = top_in * 0.85 + ref_h * TARGET_BOARD_TOP_RATIO
+	if board_top_y + board_frame_h + tray_gap_y + min_tray_outer_h > h:
+		board_top_y = maxf(top_in, h - (board_frame_h + tray_gap_y + min_tray_outer_h))
+
+	var board_frame_bot_y: float = board_top_y + board_frame_h
+	var tray_outer_top_y: float = board_frame_bot_y + tray_gap_y
+	var tray_outer_bot_y: float = h
+	var tray_outer_h: float = maxf(min_tray_outer_h, tray_outer_bot_y - tray_outer_top_y)
 	var slice_h: float = ref_h * SRC_UPPER_END_RATIO
 	return {
 		"w": w,
 		"h": h,
-		"usable_h": usable_h,
+		"bot_in": bot_in,
 		"ref_h": ref_h,
 		"eff_w": eff_w,
 		"x_off": x_off,
+		"scale_px": scale_px,
+		"col_x": col_x,
+		"col_w": col_w,
+		"board_frame_h": board_frame_h,
 		"board_top_y": board_top_y,
-		"lower_px": lower_px,
+		"board_frame_bot_y": board_frame_bot_y,
+		"tray_scale_px": tray_scale_px,
+		"tray_col_x": tray_col_x,
+		"tray_col_w": tray_col_w,
+		"tray_outer_top_y": tray_outer_top_y,
+		"tray_outer_bot_y": tray_outer_bot_y,
+		"tray_outer_h": tray_outer_h,
 		"slice_h": slice_h,
 	}
 
 
 func get_board_rect() -> Rect2:
 	var m: Dictionary = get_layout_metrics()
-	var eff_w: float = m["eff_w"]
-	var x_off: float = m["x_off"]
-	var ref_h: float = m["ref_h"]
+	var col_x: float = m["col_x"]
 	var b_top: float = m["board_top_y"]
-	var gx: float = x_off + eff_w * (105.0 / 756.0)
-	var gw: float = eff_w * ((649.0 - 105.0) / 756.0)
-	var gy: float = b_top + ref_h * ((626.0 - 602.0) / 1344.0)
-	var gh: float = ref_h * ((1170.0 - 626.0) / 1344.0)
-	return Rect2(gx, gy, gw, gh)
+	var scale_px: float = m["scale_px"]
+	var gx: float = col_x + (105.0 - 83.0) * scale_px
+	var gy: float = b_top + (626.0 - 602.0) * scale_px
+	var g_sz: float = (649.0 - 105.0) * scale_px
+	return Rect2(gx, gy, g_sz, g_sz)
 
 
 func get_tray_rect() -> Rect2:
 	var m: Dictionary = get_layout_metrics()
-	var eff_w: float = m["eff_w"]
-	var x_off: float = m["x_off"]
-	var ref_h: float = m["ref_h"]
-	var b_top: float = m["board_top_y"]
-	var tx: float = x_off + eff_w * (87.0 / 756.0)
-	var tw: float = eff_w * ((668.0 - 87.0) / 756.0)
-	var ty: float = b_top + ref_h * ((1204.0 - 602.0) / 1344.0)
-	var th: float = ref_h * ((1325.0 - 1204.0) / 1344.0)
+	var tray_col_x: float = m["tray_col_x"]
+	var tray_scale_px: float = m["tray_scale_px"]
+	var tray_top: float = m["tray_outer_top_y"]
+	var tray_h: float = m["tray_outer_h"]
+	var bot_in: float = m["bot_in"]
+	var tx: float = tray_col_x + (87.0 - 84.0) * tray_scale_px
+	var tw: float = (668.0 - 87.0) * tray_scale_px
+	var top_rail: float = 18.0 * tray_scale_px
+	var bot_rail: float = maxf(19.0 * tray_scale_px, 12.0 * tray_scale_px + bot_in * 0.30)
+	var ty: float = tray_top + top_rail
+	var th: float = maxf(80.0, tray_h - top_rail - bot_rail)
 	return Rect2(tx, ty, tw, th)
 
 
@@ -100,7 +142,7 @@ func _gui_input(event: InputEvent) -> void:
 		var b_top: float = m["board_top_y"]
 		var slice_h: float = m["slice_h"]
 		var surf_top: float = b_top - slice_h - _visual_depth * PIXELS_PER_METER
-		var cabin_area := Rect2(size.x * 0.06, surf_top + slice_h * 0.22, size.x * 0.44, slice_h * 0.52)
+		var cabin_area := Rect2(float(m["x_off"]) + float(m["eff_w"]) * 0.06, surf_top + slice_h * 0.22, float(m["eff_w"]) * 0.44, slice_h * 0.52)
 		if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
 			if cabin_area.has_point(event.position):
 				cabin_clicked.emit()
@@ -160,6 +202,17 @@ func update_state(depth: int, layer_data: Dictionary, next_dist: int, _p_dig_pow
 	_next_layer_dist = next_dist
 	_tool_tier = p_tool_tier
 	_layer_index = p_layer_index
+	queue_redraw()
+
+
+func snap_to_depth(depth: int) -> void:
+	current_depth = float(depth)
+	_visual_depth = float(depth)
+	_particles.clear()
+	_shockwaves.clear()
+	_floating_texts.clear()
+	_shake = 0.0
+	_flash_alpha = 0.0
 	queue_redraw()
 
 
@@ -261,11 +314,12 @@ func _draw() -> void:
 	var m: Dictionary = get_layout_metrics()
 	var w: float = m["w"]
 	var h: float = m["h"]
-	var usable_h: float = m["usable_h"]
 	var eff_w: float = m["eff_w"]
 	var x_off: float = m["x_off"]
+	var col_x: float = m["col_x"]
+	var col_w: float = m["col_w"]
 	var board_top_y: float = m["board_top_y"]
-	var lower_px: float = m["lower_px"]
+	var board_frame_bot_y: float = m["board_frame_bot_y"]
 	var slice_h: float = m["slice_h"]
 
 	var shake_vec := Vector2(randf_range(-_shake, _shake), randf_range(-_shake, _shake))
@@ -340,44 +394,47 @@ func _draw() -> void:
 					Rect2(tw * 0.25, p_src_y, tw * SHAFT_INNER_WIDTH, maxf(4.0, p_src_h))
 				)
 
-		# 2. Scroll left & right side margins (`board_top_y .. usable_h`)
-		var left_w: float = eff_w * BOARD_COL_LEFT
-		var right_x: float = x_off + eff_w * BOARD_COL_RIGHT
-		var right_w: float = eff_w * (1.0 - BOARD_COL_RIGHT)
-		var first_side: int = int(floor(scroll_px / lower_px))
-		var last_side: int = int(ceil((scroll_px + lower_px) / lower_px)) + 1
+		# 2. Scroll left & right side margins (`board_top_y .. board_frame_bot_y`)
+		var left_w: float = maxf(0.0, col_x - x_off)
+		var right_x: float = col_x + col_w
+		var right_w: float = maxf(0.0, (x_off + eff_w) - right_x)
+		var side_tile_h: float = maxf(64.0, board_frame_bot_y - board_top_y)
+		var first_side: int = int(floor(scroll_px / side_tile_h))
+		var last_side: int = int(ceil((scroll_px + side_tile_h) / side_tile_h)) + 1
 		for s in range(first_side, last_side):
 			var side_idx := _get_slice_tex_idx(s + 1 if s == 0 and _visual_depth > 20.0 else s)
 			var side_tex: Texture2D = _layer_textures[mini(side_idx, _layer_textures.size() - 1)]
 			if side_tex == null:
 				continue
-			var draw_y: float = board_top_y + float(s) * lower_px - scroll_px
+			var draw_y: float = board_top_y + float(s) * side_tile_h - scroll_px
 			var vis_top: float = maxf(board_top_y, draw_y)
-			var vis_bot: float = minf(usable_h, draw_y + lower_px)
+			var vis_bot: float = minf(board_frame_bot_y, draw_y + side_tile_h)
 			if vis_bot <= vis_top:
 				continue
 
 			var tw := float(side_tex.get_width())
 			var th := float(side_tex.get_height())
-			var norm0: float = (vis_top - draw_y) / lower_px
-			var norm1: float = (vis_bot - draw_y) / lower_px
+			var norm0: float = (vis_top - draw_y) / side_tile_h
+			var norm1: float = (vis_bot - draw_y) / side_tile_h
 			var side_src_base: float = th * SRC_BOARD_TOP_RATIO
-			var side_src_span: float = th * (1.0 - SRC_BOARD_TOP_RATIO)
+			var side_src_span: float = th * ((1191.0 - 602.0) / 1344.0)
 			var sy: float = side_src_base + norm0 * side_src_span
 			var sh: float = (norm1 - norm0) * side_src_span
 
-			draw_texture_rect_region(
-				side_tex,
-				Rect2(x_off, vis_top, left_w, vis_bot - vis_top),
-				Rect2(0.0, sy, tw * BOARD_COL_LEFT, sh)
-			)
-			draw_texture_rect_region(
-				side_tex,
-				Rect2(right_x, vis_top, right_w, vis_bot - vis_top),
-				Rect2(tw * BOARD_COL_RIGHT, sy, tw * (1.0 - BOARD_COL_RIGHT), sh)
-			)
+			if left_w > 0.5:
+				draw_texture_rect_region(
+					side_tex,
+					Rect2(x_off, vis_top, left_w, vis_bot - vis_top),
+					Rect2(tw * (10.0 / 756.0), sy, tw * (73.0 / 756.0), sh)
+				)
+			if right_w > 0.5:
+				draw_texture_rect_region(
+					side_tex,
+					Rect2(right_x, vis_top, right_w, vis_bot - vis_top),
+					Rect2(tw * (675.0 / 756.0), sy, tw * (71.0 / 756.0), sh)
+				)
 
-		# 3. Fixed center column (`board_top_y .. usable_h`) starting at exact stone board top `y=602`!
+		# 3. Fixed center column (`board_top_y .. col_bot_y`) starting at exact stone board top `y=602`!
 		_draw_fixed_board_and_trays(m)
 
 	# 4. Active descending tool inside the aligned shaft
@@ -414,7 +471,8 @@ func _draw() -> void:
 		draw_string(font, text_pos, ft["text"], HORIZONTAL_ALIGNMENT_CENTER, 360, 28, col)
 
 	# Layer badge positioned neatly above the top-left of the board frame
-	var badge_rect := Rect2(x_off + eff_w * 0.139, board_top_y - 42.0, eff_w * 0.43, 34.0)
+	var b_rect_badge: Rect2 = get_board_rect()
+	var badge_rect := Rect2(b_rect_badge.position.x, board_top_y - 40.0, eff_w * 0.44, 34.0)
 	BlockShapes.draw_rounded_box(self, badge_rect, Color(0.08, 0.06, 0.04, 0.84), 8.0, Color(0.45, 0.32, 0.20, 0.85), 2)
 	var dist_txt := " (-%dm)" % _next_layer_dist if _next_layer_dist > 0 else ""
 	draw_string(
@@ -434,21 +492,59 @@ func _draw_fixed_board_and_trays(m: Dictionary) -> void:
 	if cur_tex == null:
 		return
 
+	var h: float = m["h"]
 	var eff_w: float = m["eff_w"]
 	var x_off: float = m["x_off"]
+	var col_x: float = m["col_x"]
+	var col_w: float = m["col_w"]
+	var board_frame_h: float = m["board_frame_h"]
 	var board_top_y: float = m["board_top_y"]
-	var lower_px: float = m["lower_px"]
+	var board_frame_bot_y: float = m["board_frame_bot_y"]
+	var tray_scale_px: float = m["tray_scale_px"]
+	var tray_col_x: float = m["tray_col_x"]
+	var tray_col_w: float = m["tray_col_w"]
+	var tray_outer_top_y: float = m["tray_outer_top_y"]
+	var tray_outer_h: float = m["tray_outer_h"]
 
 	var tw := float(cur_tex.get_width())
 	var th := float(cur_tex.get_height())
 
-	# Starts at EXACT SRC_BOARD_TOP_RATIO (y=602, stone border top!) so ZERO unpatched shaft pixels ever appear above the board!
-	var cx0 := BOARD_COL_LEFT
-	var cx1 := BOARD_COL_RIGHT
+	# Seamless dark underground earth background behind tray gap and narrow tray side margins down to bottom edge
+	if h > board_frame_bot_y - 1.0:
+		draw_texture_rect_region(
+			cur_tex,
+			Rect2(x_off, board_frame_bot_y - 1.0, eff_w, h - (board_frame_bot_y - 1.0)),
+			Rect2(0.0, th * (1334.0 / 1344.0), tw, th * (10.0 / 1344.0))
+		)
+
+	# 8x8 Stone Board frame starting at EXACT SRC_BOARD_TOP_RATIO (y=602)
 	draw_texture_rect_region(
 		cur_tex,
-		Rect2(x_off + eff_w * cx0, board_top_y, eff_w * (cx1 - cx0), lower_px),
-		Rect2(tw * cx0, th * SRC_BOARD_TOP_RATIO, tw * (cx1 - cx0), th * (1.0 - SRC_BOARD_TOP_RATIO))
+		Rect2(col_x, board_top_y, col_w, board_frame_h),
+		Rect2(tw * BOARD_COL_LEFT, th * SRC_BOARD_TOP_RATIO, tw * (BOARD_COL_RIGHT - BOARD_COL_LEFT), th * (SRC_BOARD_OUTER_BOT_RATIO - SRC_BOARD_TOP_RATIO))
+	)
+
+	# Enlarged 3 Wooden Piece Trays extended flush to bottom edge via vertical 3-slice (crisp rails & rivets)
+	var tray_src_x: float = tw * TRAY_COL_LEFT
+	var tray_src_w: float = tw * (TRAY_COL_RIGHT - TRAY_COL_LEFT)
+	var top_cap_h: float = 30.0 * tray_scale_px
+	var bot_cap_h: float = 32.0 * tray_scale_px
+	var mid_h: float = maxf(1.0, tray_outer_h - top_cap_h - bot_cap_h)
+
+	draw_texture_rect_region(
+		cur_tex,
+		Rect2(tray_col_x, tray_outer_top_y, tray_col_w, top_cap_h + 1.0),
+		Rect2(tray_src_x, th * (1200.0 / 1344.0), tray_src_w, th * (30.0 / 1344.0))
+	)
+	draw_texture_rect_region(
+		cur_tex,
+		Rect2(tray_col_x, tray_outer_top_y + top_cap_h - 0.5, tray_col_w, mid_h + 1.5),
+		Rect2(tray_src_x, th * (1230.0 / 1344.0), tray_src_w, th * (70.0 / 1344.0))
+	)
+	draw_texture_rect_region(
+		cur_tex,
+		Rect2(tray_col_x, tray_outer_top_y + tray_outer_h - bot_cap_h - 0.5, tray_col_w, bot_cap_h + 0.5),
+		Rect2(tray_src_x, th * (1300.0 / 1344.0), tray_src_w, th * (32.0 / 1344.0))
 	)
 
 	# Gradual piece-by-piece 64-tile transition aligned to get_board_rect()

@@ -493,3 +493,45 @@ func _draw() -> void:
 		var col: Color = item["color"].lightened(0.50 * (1.0 - t))
 		col.a = 1.0 - t
 		BlockShapes.draw_modern_block(self, anim_rect, col, item["gem_color"], CORNER_RADIUS * (1.0 - t * 0.5), item.get("is_dynamite", false))
+
+
+func serialize_board() -> Array:
+	var rows: Array = []
+	for y in range(GRID_SIZE):
+		var row: Array = []
+		for x in range(GRID_SIZE):
+			var c = _grid[y][x]
+			if c == null:
+				row.append(null)
+			else:
+				row.append({
+					"color": c["color"],
+					"gem_color": c["gem_color"],
+					"gem_value": int(c.get("gem_value", 0)),
+					"is_dynamite": bool(c.get("is_dynamite", false)),
+				})
+		rows.append(row)
+	return rows
+
+
+func deserialize_board(data: Array) -> void:
+	reset_board()
+	for y in range(mini(GRID_SIZE, data.size())):
+		var row = data[y]
+		if not (row is Array):
+			continue
+		for x in range(mini(GRID_SIZE, row.size())):
+			var cell = row[x]
+			if cell is Dictionary:
+				_grid[y][x] = {
+					"color": cell.get("color", Color.WHITE),
+					"gem_color": cell.get("gem_color", Color.TRANSPARENT),
+					"gem_value": int(cell.get("gem_value", 0)),
+					"is_dynamite": bool(cell.get("is_dynamite", false)),
+				}
+			else:
+				_grid[y][x] = null
+	_clearing_cells.clear()
+	clear_ghost()
+	queue_redraw()
+	board_changed.emit()

@@ -165,3 +165,23 @@ func apply_puzzle_result(result: Dictionary) -> Dictionary:
 	dig_executed.emit(info)
 	stats_updated.emit()
 	return info
+
+
+func serialize_state() -> Dictionary:
+	return {
+		"score": score,
+		"coins": coins,
+		"combo_streak": combo_streak,
+		"depth_meters": depth_meters,
+		"moves_in_layer": moves_in_layer,
+	}
+
+
+func deserialize_state(data: Dictionary) -> void:
+	score = int(data.get("score", 0))
+	coins = int(data.get("coins", 0))
+	combo_streak = int(data.get("combo_streak", 0))
+	depth_meters = maxi(0, int(data.get("depth_meters", 0)))
+	moves_in_layer = int(data.get("moves_in_layer", 0))
+	layer_index = get_layer_index_at_depth(depth_meters)
+	stats_updated.emit()

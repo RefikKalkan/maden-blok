@@ -143,6 +143,41 @@ func consume_revive() -> bool:
 	return true
 
 
+func apply_all(mine_manager: MineManager, piece_tray: PieceTray) -> void:
+	_apply_effects(mine_manager, piece_tray)
+
+
+func has_affordable_upgrade(coins: int) -> bool:
+	if tool_tier < TOOL_NAMES.size() and can_buy_tool(tool_tier, coins):
+		return true
+	for def in POWERUP_DEFS:
+		if can_buy_powerup(def, coins):
+			return true
+	return false
+
+
+func serialize_upgrades() -> Dictionary:
+	return {
+		"tool_tier": tool_tier,
+		"revive_charges": revive_charges,
+		"powerup_levels": powerup_levels.duplicate(true),
+	}
+
+
+func deserialize_upgrades(data: Dictionary, mine_manager: MineManager, piece_tray: PieceTray) -> void:
+	tool_tier = clampi(int(data.get("tool_tier", 0)), 0, TOOL_NAMES.size())
+	revive_charges = maxi(0, int(data.get("revive_charges", 0)))
+	var saved_lvls = data.get("powerup_levels", {})
+	for k in powerup_levels.keys():
+		if saved_lvls is Dictionary:
+			powerup_levels[k] = maxi(0, int(saved_lvls.get(k, 0)))
+		else:
+			powerup_levels[k] = 0
+	_apply_effects(mine_manager, piece_tray)
+	mine_manager.stats_updated.emit()
+	upgrades_changed.emit()
+
+
 func _apply_effects(mine_manager: MineManager, piece_tray: PieceTray) -> void:
 	mine_manager.set_dig_power(1 + tool_tier)
 	mine_manager.line_clear_dig_bonus = 1 + get_powerup_level("super_dig")

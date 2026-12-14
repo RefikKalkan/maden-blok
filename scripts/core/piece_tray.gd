@@ -12,8 +12,9 @@ enum AIBias {
 }
 
 const SLOT_COUNT := 3
-const TRAY_CELL_SCALE := 0.50
-const DRAG_FINGER_OFFSET := Vector2(0, -130.0)
+const TRAY_CELL_SCALE := 0.74
+const DRAG_BOTTOM_CLEARANCE := 96.0
+const DRAG_MIN_CENTER_LIFT := 150.0
 const DRAG_CELL_GAP := 6.0
 const CORNER_RADIUS := 10.0
 
@@ -350,7 +351,8 @@ func _get_dragged_piece_top_left_global(piece: Dictionary) -> Vector2:
 		bounds.x * cell_sz + maxi(0, bounds.x - 1) * DRAG_CELL_GAP,
 		bounds.y * cell_sz + maxi(0, bounds.y - 1) * DRAG_CELL_GAP
 	)
-	return _drag_pointer_global + DRAG_FINGER_OFFSET - total_size * 0.5
+	var lift_y := maxf(DRAG_MIN_CENTER_LIFT, total_size.y * 0.5 + DRAG_BOTTOM_CLEARANCE)
+	return _drag_pointer_global + Vector2(0.0, -lift_y) - total_size * 0.5
 
 
 func _get_board_cell_size() -> float:
@@ -361,8 +363,8 @@ func _get_board_cell_size() -> float:
 
 func _draw() -> void:
 	var board_cell_sz := _get_board_cell_size()
-	var tray_cell_sz := board_cell_sz * TRAY_CELL_SCALE
-	var tray_gap := DRAG_CELL_GAP * TRAY_CELL_SCALE
+	var base_tray_cell_sz := board_cell_sz * TRAY_CELL_SCALE
+	var base_tray_gap := DRAG_CELL_GAP * TRAY_CELL_SCALE
 
 	for i in range(SLOT_COUNT):
 		var slot_rect := _get_slot_rect(i)
@@ -371,12 +373,23 @@ func _draw() -> void:
 			continue
 
 		var bounds: Vector2i = piece["bounds"]
+		var tray_cell_sz := base_tray_cell_sz
+		var tray_gap := base_tray_gap
 		var piece_px := Vector2(
 			bounds.x * tray_cell_sz + maxi(0, bounds.x - 1) * tray_gap,
 			bounds.y * tray_cell_sz + maxi(0, bounds.y - 1) * tray_gap
 		)
+		var max_w := maxf(40.0, slot_rect.size.x - 12.0)
+		var max_h := maxf(40.0, slot_rect.size.y - 12.0)
+		if piece_px.x > max_w or piece_px.y > max_h:
+			var fit_scale := minf(max_w / piece_px.x, max_h / piece_px.y)
+			tray_cell_sz *= fit_scale
+			tray_gap *= fit_scale
+			piece_px *= fit_scale
+
 		var start := slot_rect.get_center() - piece_px * 0.5
-		_draw_piece_at(piece, start, tray_cell_sz, tray_gap, 1.0, CORNER_RADIUS * TRAY_CELL_SCALE)
+		var rad := CORNER_RADIUS * (tray_cell_sz / maxf(1.0, board_cell_sz))
+		_draw_piece_at(piece, start, tray_cell_sz, tray_gap, 1.0, rad)
 
 	if _dragging_slot != -1 and _slots[_dragging_slot] != null:
 		var piece: Dictionary = _slots[_dragging_slot]
@@ -402,3 +415,88 @@ func _draw_piece_at(piece: Dictionary, origin: Vector2, cell_sz: float, gap: flo
 		var g_col: Color = Color.TRANSPARENT if gem_info == null else gem_info["color"]
 		var is_dyn: bool = dynamites.get(c, false)
 		BlockShapes.draw_modern_block(self, rect, base_col, g_col, radius, is_dyn)
+
+
+func serialize_tray() -> Array:
+	var out: Array = []
+	for i in range(SLOT_COUNT):
+		var p = _slots[i]
+		if p == null:
+			out.append(null)
+			continue
+		var cells_arr: Array = []
+		for c: Vector2i in p["cells"]:
+			cells_arr.append([c.x, c.y])
+		var gems_arr: Array = []
+		var gems_dict: Dictionary = p.get("gems", {})
+		for k: Vector2i in gems_dict.keys():
+			var g: Dictionary = gems_dict[k]
+			gems_arr.append({
+				"x": k.x,
+				"y": k.y,
+				"color": g["color"],
+				"value": int(g["value"]),
+			})
+		var dyn_arr: Array = []
+		var dyn_dict: Dictionary = p.get("dynamites", {})
+		for k: Vector2i in dyn_dict.keys():
+			if bool(dyn_dict[k]):
+				dyn_arr.append([k.x, k.y])
+		out.append({
+			"id": str(p.get("id", "dot_1")),
+			"cells": cells_arr,
+			"color": p["color"],
+			"gems": gems_arr,
+			"dynamites": dyn_arr,
+		})
+	return out
+
+
+func deserialize_tray(slots_data: Array) -> void:
+	_dragging_slot = -1
+	_last_valid_grid_pos = Vector2i(-1, -1)
+	if grid_board != null:
+		grid_board.clear_ghost()
+
+	var loaded_any := false
+	for i in range(SLOT_COUNT):
+		if i >= slots_data.size() or not (slots_data[i] is Dictionary):
+			_slots[i] = null
+			continue
+		var raw: Dictionary = slots_data[i]
+		var cells: Array[Vector2i] = []
+		for item in raw.get("cells", []):
+			if item is Array and item.size() >= 2:
+				cells.append(Vector2i(int(item[0]), int(item[1])))
+		if cells.is_empty():
+			_slots[i] = null
+			continue
+
+		var gems: Dictionary = {}
+		for g_item in raw.get("gems", []):
+			if g_item is Dictionary:
+				var gp := Vector2i(int(g_item.get("x", 0)), int(g_item.get("y", 0)))
+				gems[gp] = {
+					"color": g_item.get("color", current_gem_color),
+					"value": int(g_item.get("value", current_gem_value)),
+				}
+
+		var dynamites: Dictionary = {}
+		for d_item in raw.get("dynamites", []):
+			if d_item is Array and d_item.size() >= 2:
+				dynamites[Vector2i(int(d_item[0]), int(d_item[1]))] = true
+
+		_slots[i] = {
+			"id": str(raw.get("id", "dot_1")),
+			"cells": cells,
+			"bounds": BlockShapes.get_shape_bounds(cells),
+			"color": raw.get("color", BlockShapes.PIECE_COLORS[0]),
+			"gems": gems,
+			"dynamites": dynamites,
+		}
+		loaded_any = true
+
+	if not loaded_any:
+		refill_tray(true)
+	else:
+		queue_redraw()

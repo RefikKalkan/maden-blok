@@ -1,4 +1,4 @@
-[gd_scene load_steps=11 format=3]
+[gd_scene load_steps=13 format=3]
 
 [ext_resource type="Script" path="res://scripts/main.gd" id="1_main"]
 [ext_resource type="Script" path="res://scripts/mining/mine_manager.gd" id="2_mine_mgr"]
@@ -7,6 +7,7 @@
 [ext_resource type="Script" path="res://scripts/core/piece_tray.gd" id="5_piece_tray"]
 [ext_resource type="Script" path="res://scripts/mining/upgrade_manager.gd" id="6_upgrade_mgr"]
 [ext_resource type="Script" path="res://scripts/core/sound_manager.gd" id="7_sound_mgr"]
+[ext_resource type="Script" path="res://scripts/core/save_manager.gd" id="8_save_mgr"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_shop_btn"]
 bg_color = Color(0.68, 0.14, 0.12, 0.96)
@@ -48,6 +49,18 @@ corner_radius_top_right = 10
 corner_radius_bottom_right = 10
 corner_radius_bottom_left = 10
 
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_red_dot"]
+bg_color = Color(1, 0.14, 0.14, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(1, 0.96, 0.86, 0.95)
+corner_radius_top_left = 6
+corner_radius_top_right = 6
+corner_radius_bottom_right = 6
+corner_radius_bottom_left = 6
+
 [node name="Main" type="Control"]
 layout_mode = 3
 anchors_preset = 15
@@ -65,6 +78,9 @@ script = ExtResource("6_upgrade_mgr")
 
 [node name="SoundManager" type="Node" parent="."]
 script = ExtResource("7_sound_mgr")
+
+[node name="SaveManager" type="Node" parent="."]
+script = ExtResource("8_save_mgr")
 
 [node name="WorldBackdrop" type="TextureRect" parent="."]
 visible = false
@@ -88,18 +104,18 @@ script = ExtResource("3_mine_view")
 
 [node name="GridBoard" type="Control" parent="."]
 layout_mode = 0
-offset_left = 150.0
-offset_top = 894.0
-offset_right = 927.0
-offset_bottom = 1671.0
+offset_left = 105.5
+offset_top = 679.3
+offset_right = 968.1
+offset_bottom = 1541.9
 script = ExtResource("4_grid_board")
 
 [node name="PieceTray" type="Control" parent="."]
 layout_mode = 0
-offset_left = 124.0
-offset_top = 1720.0
-offset_right = 954.0
-offset_bottom = 1893.0
+offset_left = 33.7
+offset_top = 1625.7
+offset_right = 1046.3
+offset_bottom = 1886.9
 script = ExtResource("5_piece_tray")
 
 [node name="OverlayHud" type="Control" parent="."]
@@ -113,11 +129,11 @@ mouse_filter = 2
 [node name="TopLeft" type="VBoxContainer" parent="OverlayHud"]
 layout_mode = 0
 offset_left = 32.0
-offset_top = 24.0
+offset_top = 8.0
 offset_right = 560.0
-offset_bottom = 156.0
+offset_bottom = 124.0
 mouse_filter = 2
-theme_override_constants/separation = 4
+theme_override_constants/separation = 2
 
 [node name="DepthLabel" type="Label" parent="OverlayHud/TopLeft"]
 layout_mode = 2
@@ -125,7 +141,7 @@ theme_override_colors/font_color = Color(0.98, 0.97, 0.94, 1)
 theme_override_colors/font_shadow_color = Color(0.05, 0.03, 0.02, 0.95)
 theme_override_constants/shadow_offset_x = 3
 theme_override_constants/shadow_offset_y = 4
-theme_override_font_sizes/font_size = 66
+theme_override_font_sizes/font_size = 60
 text = "0m"
 
 [node name="SubStatsLabel" type="Label" parent="OverlayHud/TopLeft"]
@@ -143,12 +159,12 @@ anchors_preset = 1
 anchor_left = 1.0
 anchor_right = 1.0
 offset_left = -380.0
-offset_top = 24.0
+offset_top = 8.0
 offset_right = -28.0
-offset_bottom = 184.0
+offset_bottom = 146.0
 grow_horizontal = 0
 mouse_filter = 2
-theme_override_constants/separation = 8
+theme_override_constants/separation = 4
 alignment = 0
 
 [node name="CoinsLabel" type="Label" parent="OverlayHud/TopRight"]
@@ -157,7 +173,7 @@ theme_override_colors/font_color = Color(1, 0.84, 0.24, 1)
 theme_override_colors/font_shadow_color = Color(0.05, 0.03, 0.02, 0.95)
 theme_override_constants/shadow_offset_x = 3
 theme_override_constants/shadow_offset_y = 3
-theme_override_font_sizes/font_size = 44
+theme_override_font_sizes/font_size = 40
 text = "0 G"
 horizontal_alignment = 2
 
@@ -167,7 +183,7 @@ theme_override_constants/separation = 10
 alignment = 2
 
 [node name="SettingsButton" type="Button" parent="OverlayHud/TopRight/ButtonsRow"]
-custom_minimum_size = Vector2(140, 74)
+custom_minimum_size = Vector2(140, 66)
 layout_mode = 2
 theme_override_colors/font_color = Color(0.96, 0.90, 0.78, 1)
 theme_override_font_sizes/font_size = 24
@@ -177,14 +193,31 @@ theme_override_styles/pressed = SubResource("StyleBoxFlat_tab_btn")
 text = "AYARLAR"
 
 [node name="ShopButton" type="Button" parent="OverlayHud/TopRight/ButtonsRow"]
-custom_minimum_size = Vector2(190, 74)
+custom_minimum_size = Vector2(210, 66)
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.92, 0.65, 1)
 theme_override_font_sizes/font_size = 28
 theme_override_styles/normal = SubResource("StyleBoxFlat_shop_btn")
 theme_override_styles/hover = SubResource("StyleBoxFlat_shop_btn")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_shop_btn")
-text = "MAĞAZA!"
+text = "MAĞAZA!  "
+
+[node name="ShopAlertDot" type="Panel" parent="OverlayHud/TopRight/ButtonsRow/ShopButton"]
+visible = false
+layout_mode = 1
+anchors_preset = 6
+anchor_left = 1.0
+anchor_top = 0.5
+anchor_right = 1.0
+anchor_bottom = 0.5
+offset_left = -22.0
+offset_top = -6.0
+offset_right = -10.0
+offset_bottom = 6.0
+grow_horizontal = 0
+grow_vertical = 2
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_red_dot")
 
 [node name="StartMenuOverlay" type="Control" parent="."]
 layout_mode = 1
@@ -205,7 +238,7 @@ expand_mode = 1
 stretch_mode = 6
 
 [node name="MenuCard" type="Control" parent="StartMenuOverlay"]
-custom_minimum_size = Vector2(860, 780)
+custom_minimum_size = Vector2(860, 960)
 layout_mode = 1
 anchors_preset = 7
 anchor_left = 0.5
@@ -213,9 +246,9 @@ anchor_top = 1.0
 anchor_right = 0.5
 anchor_bottom = 1.0
 offset_left = -430.0
-offset_top = -900.0
+offset_top = -1140.0
 offset_right = 430.0
-offset_bottom = -120.0
+offset_bottom = -180.0
 grow_horizontal = 2
 grow_vertical = 0
 
@@ -237,13 +270,13 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 theme_override_constants/margin_left = 78
-theme_override_constants/margin_top = 74
+theme_override_constants/margin_top = 56
 theme_override_constants/margin_right = 78
-theme_override_constants/margin_bottom = 72
+theme_override_constants/margin_bottom = 54
 
 [node name="VBox" type="VBoxContainer" parent="StartMenuOverlay/MenuCard/Margin"]
 layout_mode = 2
-theme_override_constants/separation = 26
+theme_override_constants/separation = 16
 alignment = 1
 
 [node name="TitleLabel" type="Label" parent="StartMenuOverlay/MenuCard/Margin/VBox"]
@@ -276,23 +309,45 @@ theme_override_font_sizes/font_size = 32
 text = "EN DERİN REKOR: 0m"
 horizontal_alignment = 1
 
-[node name="StartPlayButton" type="Button" parent="StartMenuOverlay/MenuCard/Margin/VBox"]
-custom_minimum_size = Vector2(520, 108)
+[node name="ContinueButton" type="Button" parent="StartMenuOverlay/MenuCard/Margin/VBox"]
+custom_minimum_size = Vector2(540, 92)
 layout_mode = 2
 size_flags_horizontal = 4
 theme_override_colors/font_color = Color(1, 0.95, 0.78, 1)
-theme_override_font_sizes/font_size = 40
+theme_override_font_sizes/font_size = 36
 theme_override_styles/normal = SubResource("StyleBoxFlat_shop_btn")
 theme_override_styles/hover = SubResource("StyleBoxFlat_shop_btn")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_shop_btn")
-text = "OYUNA BAŞLA"
+text = "DEVAM ET"
 
-[node name="StartSettingsButton" type="Button" parent="StartMenuOverlay/MenuCard/Margin/VBox"]
-custom_minimum_size = Vector2(520, 88)
+[node name="NewGameButton" type="Button" parent="StartMenuOverlay/MenuCard/Margin/VBox"]
+custom_minimum_size = Vector2(540, 84)
 layout_mode = 2
 size_flags_horizontal = 4
 theme_override_colors/font_color = Color(0.95, 0.89, 0.78, 1)
 theme_override_font_sizes/font_size = 32
+theme_override_styles/normal = SubResource("StyleBoxFlat_tab_btn")
+theme_override_styles/hover = SubResource("StyleBoxFlat_tab_btn")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_tab_btn")
+text = "YENİ OYUN"
+
+[node name="LoadGameButton" type="Button" parent="StartMenuOverlay/MenuCard/Margin/VBox"]
+custom_minimum_size = Vector2(540, 84)
+layout_mode = 2
+size_flags_horizontal = 4
+theme_override_colors/font_color = Color(0.95, 0.89, 0.78, 1)
+theme_override_font_sizes/font_size = 32
+theme_override_styles/normal = SubResource("StyleBoxFlat_tab_btn")
+theme_override_styles/hover = SubResource("StyleBoxFlat_tab_btn")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_tab_btn")
+text = "OYUN YÜKLE"
+
+[node name="StartSettingsButton" type="Button" parent="StartMenuOverlay/MenuCard/Margin/VBox"]
+custom_minimum_size = Vector2(540, 76)
+layout_mode = 2
+size_flags_horizontal = 4
+theme_override_colors/font_color = Color(0.95, 0.89, 0.78, 1)
+theme_override_font_sizes/font_size = 28
 theme_override_styles/normal = SubResource("StyleBoxFlat_tab_btn")
 theme_override_styles/hover = SubResource("StyleBoxFlat_tab_btn")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_tab_btn")
@@ -317,9 +372,9 @@ anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
 offset_left = -480.0
-offset_top = -640.0
+offset_top = -730.0
 offset_right = 480.0
-offset_bottom = 640.0
+offset_bottom = 550.0
 grow_horizontal = 2
 grow_vertical = 2
 
@@ -412,65 +467,118 @@ grow_vertical = 2
 color = Color(0.03, 0.02, 0.02, 0.84)
 
 [node name="Panel" type="PanelContainer" parent="SettingsOverlay"]
-custom_minimum_size = Vector2(680, 580)
+custom_minimum_size = Vector2(940, 1360)
 layout_mode = 1
 anchors_preset = 8
 anchor_left = 0.5
 anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
-offset_left = -340.0
-offset_top = -290.0
-offset_right = 340.0
-offset_bottom = 290.0
+offset_left = -470.0
+offset_top = -740.0
+offset_right = 470.0
+offset_bottom = 620.0
 grow_horizontal = 2
 grow_vertical = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_warm_panel")
 
 [node name="VBox" type="VBoxContainer" parent="SettingsOverlay/Panel"]
 layout_mode = 2
-theme_override_constants/separation = 24
-alignment = 1
+theme_override_constants/separation = 16
 
 [node name="Title" type="Label" parent="SettingsOverlay/Panel/VBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.86, 0.38, 1)
-theme_override_font_sizes/font_size = 44
-text = "AYARLAR"
+theme_override_font_sizes/font_size = 42
+text = "AYARLAR & KAYIT"
 horizontal_alignment = 1
 
-[node name="MusicToggleButton" type="Button" parent="SettingsOverlay/Panel/VBox"]
-custom_minimum_size = Vector2(460, 80)
+[node name="AudioRow" type="HBoxContainer" parent="SettingsOverlay/Panel/VBox"]
 layout_mode = 2
-size_flags_horizontal = 4
-theme_override_font_sizes/font_size = 30
+theme_override_constants/separation = 16
+
+[node name="MusicToggleButton" type="Button" parent="SettingsOverlay/Panel/VBox/AudioRow"]
+custom_minimum_size = Vector2(0, 72)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 28
 theme_override_styles/normal = SubResource("StyleBoxFlat_tab_btn")
 theme_override_styles/hover = SubResource("StyleBoxFlat_tab_btn")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_tab_btn")
 text = "MÜZİK: AÇIK"
 
-[node name="SfxToggleButton" type="Button" parent="SettingsOverlay/Panel/VBox"]
-custom_minimum_size = Vector2(460, 80)
+[node name="SfxToggleButton" type="Button" parent="SettingsOverlay/Panel/VBox/AudioRow"]
+custom_minimum_size = Vector2(0, 72)
 layout_mode = 2
-size_flags_horizontal = 4
-theme_override_font_sizes/font_size = 30
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 28
 theme_override_styles/normal = SubResource("StyleBoxFlat_tab_btn")
 theme_override_styles/hover = SubResource("StyleBoxFlat_tab_btn")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_tab_btn")
-text = "EFEKT SESLERİ: AÇIK"
+text = "EFEKT: AÇIK"
 
 [node name="MainMenuButton" type="Button" parent="SettingsOverlay/Panel/VBox"]
-custom_minimum_size = Vector2(460, 80)
+custom_minimum_size = Vector2(460, 68)
 layout_mode = 2
 size_flags_horizontal = 4
-theme_override_font_sizes/font_size = 30
+theme_override_font_sizes/font_size = 28
 theme_override_styles/normal = SubResource("StyleBoxFlat_tab_btn")
 theme_override_styles/hover = SubResource("StyleBoxFlat_tab_btn")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_tab_btn")
 text = "ANA MENÜYE DÖN"
 
+[node name="SingleSaveButton" type="Button" parent="SettingsOverlay/Panel/VBox"]
+custom_minimum_size = Vector2(460, 74)
+layout_mode = 2
+size_flags_horizontal = 4
+theme_override_colors/font_color = Color(1, 0.95, 0.78, 1)
+theme_override_font_sizes/font_size = 30
+theme_override_styles/normal = SubResource("StyleBoxFlat_shop_btn")
+theme_override_styles/hover = SubResource("StyleBoxFlat_shop_btn")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_shop_btn")
+text = "OYUNU KAYDET"
+
+[node name="SaveStatusLabel" type="Label" parent="SettingsOverlay/Panel/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.96, 0.86, 0.56, 1)
+theme_override_font_sizes/font_size = 22
+text = "Otomatik kayıt: Her 10 dk  •  Sonraki: 10:00"
+horizontal_alignment = 1
+
+[node name="SaveTabsRow" type="HBoxContainer" parent="SettingsOverlay/Panel/VBox"]
+custom_minimum_size = Vector2(0, 72)
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="ManualTabButton" type="Button" parent="SettingsOverlay/Panel/VBox/SaveTabsRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 26
+theme_override_styles/normal = SubResource("StyleBoxFlat_tab_btn")
+theme_override_styles/hover = SubResource("StyleBoxFlat_tab_btn")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_tab_btn")
+text = "MANUEL KAYIT (10)"
+
+[node name="AutoTabButton" type="Button" parent="SettingsOverlay/Panel/VBox/SaveTabsRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 26
+theme_override_styles/normal = SubResource("StyleBoxFlat_tab_btn")
+theme_override_styles/hover = SubResource("StyleBoxFlat_tab_btn")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_tab_btn")
+text = "OTOMATİK KAYIT (10)"
+
+[node name="SavesScroll" type="ScrollContainer" parent="SettingsOverlay/Panel/VBox"]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="SavesBox" type="VBoxContainer" parent="SettingsOverlay/Panel/VBox/SavesScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 14
+
 [node name="CloseButton" type="Button" parent="SettingsOverlay/Panel/VBox"]
-custom_minimum_size = Vector2(300, 78)
+custom_minimum_size = Vector2(320, 76)
 layout_mode = 2
 size_flags_horizontal = 4
 theme_override_font_sizes/font_size = 32
@@ -498,9 +606,9 @@ anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
 offset_left = -390.0
-offset_top = -340.0
+offset_top = -440.0
 offset_right = 390.0
-offset_bottom = 340.0
+offset_bottom = 240.0
 grow_horizontal = 2
 grow_vertical = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_warm_panel")
@@ -546,3 +654,75 @@ theme_override_styles/normal = SubResource("StyleBoxFlat_shop_btn")
 theme_override_styles/hover = SubResource("StyleBoxFlat_shop_btn")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_shop_btn")
 text = "TEKRAR KAZ"
+
+[node name="NewGameConfirmOverlay" type="ColorRect" parent="."]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.02, 0.01, 0.01, 0.88)
+
+[node name="Panel" type="PanelContainer" parent="NewGameConfirmOverlay"]
+custom_minimum_size = Vector2(820, 520)
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -410.0
+offset_top = -320.0
+offset_right = 410.0
+offset_bottom = 200.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_warm_panel")
+
+[node name="VBox" type="VBoxContainer" parent="NewGameConfirmOverlay/Panel"]
+layout_mode = 2
+theme_override_constants/separation = 24
+alignment = 1
+
+[node name="TitleLabel" type="Label" parent="NewGameConfirmOverlay/Panel/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.4, 0.32, 1)
+theme_override_font_sizes/font_size = 48
+text = "DİKKAT!"
+horizontal_alignment = 1
+
+[node name="WarnLabel" type="Label" parent="NewGameConfirmOverlay/Panel/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.96, 0.9, 0.78, 1)
+theme_override_font_sizes/font_size = 28
+text = "Eğer bunu yaparsanız önceki tüm kayıtlarınız silinir.
+
+Yine de yeni oyuna başlamak istiyor musunuz?"
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="ButtonsRow" type="HBoxContainer" parent="NewGameConfirmOverlay/Panel/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 20
+alignment = 1
+
+[node name="CancelNewGameButton" type="Button" parent="NewGameConfirmOverlay/Panel/VBox/ButtonsRow"]
+custom_minimum_size = Vector2(280, 80)
+layout_mode = 2
+theme_override_font_sizes/font_size = 28
+theme_override_styles/normal = SubResource("StyleBoxFlat_tab_btn")
+theme_override_styles/hover = SubResource("StyleBoxFlat_tab_btn")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_tab_btn")
+text = "VAZGEÇ"
+
+[node name="ConfirmNewGameButton" type="Button" parent="NewGameConfirmOverlay/Panel/VBox/ButtonsRow"]
+custom_minimum_size = Vector2(360, 80)
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.95, 0.78, 1)
+theme_override_font_sizes/font_size = 28
+theme_override_styles/normal = SubResource("StyleBoxFlat_shop_btn")
+theme_override_styles/hover = SubResource("StyleBoxFlat_shop_btn")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_shop_btn")
+text = "SİL VE BAŞLA"
